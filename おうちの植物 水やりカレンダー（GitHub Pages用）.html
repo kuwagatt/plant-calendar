@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Botanical Calendar｜おうちの植物 水やりカレンダー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            round: ['"Zen Maru Gothic"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#F4F7F4',
+              100: '#E5EDE5',
+              200: '#CBE0CB',
+              300: '#A5C7A7',
+              400: '#7DA880',
+              500: '#5C8B60',
+              600: '#476F4B',
+              700: '#39583C',
+            },
+            cream: '#FAF9F5',
+            terracotta: '#D4836A',
+            sun: '#E9B44C',
+            water: '#5B9BD5',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF9F5;
+      background-image: radial-gradient(#E5EDE5 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #2D3A2F;
+    }
+    .font-round {
+      font-family: 'Zen Maru Gothic', 'Noto Sans JP', sans-serif;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-16">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-sage-200/70">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-sage-500 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22V12" />
+            <path d="M12 12C12 7 7 4 3 4c0 5 3 8 9 8Z" fill="currentColor" fill-opacity="0.25" />
+            <path d="M12 10c0-4 4-7 9-7 0 5-3 7-9 7Z" fill="currentColor" fill-opacity="0.25" />
+            <path d="M7 22h10" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-round font-bold text-lg sm:text-xl text-sage-700 leading-tight">
+            おうちの植物 水やりカレンダー
+          </h1>
+          <p class="text-xs text-sage-500">全10鉢のケア＆スケジュール管理</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-sage-200 shadow-sm">
+        <button id="btnWinter" onclick="setSeason('winter')" class="px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold transition-all flex items-center gap-1">
+          <span>❄️</span> 冬モード
+        </button>
+        <button id="btnSummer" onclick="setSeason('summer')" class="px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold transition-all flex items-center gap-1">
+          <span>☀️</span> 春夏モード
+        </button>
+      </div>
+
+      <button onclick="openAiCameraModal()" class="px-4 py-2 rounded-full bg-gradient-to-r from-sage-500 to-emerald-600 text-white text-xs sm:text-sm font-round font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-1.5">
+        <span>📷</span>
+        <span>カメラでAI診断</span>
+      </button>
+
+      <button id="btnNotifySettings" onclick="openNotifyModal()" class="px-3.5 py-2 rounded-full bg-white border border-sage-200 text-sage-700 text-xs sm:text-sm font-round font-bold shadow-sm hover:bg-sage-50 transition flex items-center gap-1.5">
+        <span>🔔</span>
+        <span id="notifyBadgeText">通知</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-5 space-y-6">
+    <!-- リアルタイム通知ステータスバー -->
+    <section id="liveNotifyBar" class="bg-white/95 rounded-2xl border border-sage-200 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="liveNotifyDot" class="w-2.5 h-2.5 rounded-full bg-sage-400 shrink-0"></span>
+        <span id="liveNotifySummary" class="font-round font-bold text-sage-700 truncate">通知対象を計算中…</span>
+      </div>
+      <div id="liveNotifySyncMeta" class="text-[11px] text-sage-500">最終反映：未同期</div>
+    </section>
+
+    <!-- サマリーバナー -->
+    <section id="summaryBanner" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></section>
+
+    <!-- ビュー切替タブ -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex bg-sage-100 p-1 rounded-2xl">
+        <button id="tabCalendar" onclick="switchView('calendar')" class="px-4 py-2 rounded-xl text-sm font-round font-bold transition-all">カレンダー</button>
+        <button id="tabPlants" onclick="switchView('plants')" class="px-4 py-2 rounded-xl text-sm font-round font-bold transition-all">植物一覧（10鉢）</button>
+      </div>
+      <button onclick="downloadHtmlSelf()" class="text-xs bg-white border border-sage-200 text-sage-700 px-3 py-1.5 rounded-full font-round font-bold hover:bg-sage-50 transition">
+        ⬇ このHTMLを保存
+      </button>
+    </div>
+
+    <!-- カレンダービュー -->
+    <section id="calendarView" class="bg-white rounded-3xl border border-sage-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-sage-100 flex flex-wrap items-center justify-between gap-3 bg-sage-50/60">
+        <div class="flex items-center gap-2">
+          <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl bg-white border border-sage-200 text-sage-700 hover:bg-sage-100 flex items-center justify-center">‹</button>
+          <h2 id="calendarMonthLabel" class="font-round font-bold text-xl text-sage-700 min-w-[140px] text-center">2026年 12月</h2>
+          <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl bg-white border border-sage-200 text-sage-700 hover:bg-sage-100 flex items-center justify-center">›</button>
+        </div>
+        <button onclick="goToday()" class="px-3.5 py-1.5 rounded-xl bg-white border border-sage-200 text-xs sm:text-sm font-round font-bold text-sage-700 hover:bg-sage-100">
+          今月・今日へ戻る
+        </button>
+      </div>
+      <div class="grid grid-cols-7 border-b border-sage-100 bg-sage-50/30 text-center text-xs font-round font-bold py-2">
+        <div class="text-terracotta">日</div><div class="text-sage-600">月</div><div class="text-sage-600">火</div><div class="text-sage-600">水</div><div class="text-sage-600">木</div><div class="text-sage-600">金</div><div class="text-water">土</div>
+      </div>
+      <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-sage-100/80"></div>
+    </section>
+
+    <!-- 植物一覧ビュー -->
+    <section id="plantsView" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold transition border">すべて (10)</button>
+        <button onclick="setFilter('today')" data-filter="today" class="filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold transition border">💧 今日・期限切れ</button>
+        <button onclick="setFilter('soon')" data-filter="soon" class="filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold transition border">⏳ もうすぐ (3日以内)</button>
+        <button onclick="setFilter('healthy')" data-filter="healthy" class="filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold transition border">🌿 絶好調・元気</button>
+        <button onclick="setFilter('caution')" data-filter="caution" class="filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold transition border">🩺 要注意</button>
+      </div>
+      <div id="plantsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- 日付詳細モーダル -->
+  <div id="dayModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-sage-700/30 backdrop-blur-sm" onclick="closeModalOnBackdrop(event, 'dayModal')">
+    <div class="bg-white w-full max-w-lg max-h-[85vh] rounded-3xl shadow-xl border border-sage-200 flex flex-col overflow-hidden animate-pop">
+      <div class="p-4 bg-sage-50 border-b border-sage-100 flex items-center justify-between">
+        <div>
+          <h3 id="modalDateTitle" class="font-round font-bold text-lg text-sage-700"></h3>
+          <p id="modalDateSubtitle" class="text-xs text-sage-500"></p>
+        </div>
+        <button onclick="closeModal('dayModal')" class="w-8 h-8 rounded-full bg-white border border-sage-200 text-sage-600">✕</button>
+      </div>
+      <div id="modalPlantList" class="p-4 overflow-y-auto space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- 通知設定モーダル -->
+  <div id="notifyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-sage-700/40 backdrop-blur-sm" onclick="closeModalOnBackdrop(event, 'notifyModal')">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-sage-200 overflow-hidden animate-pop">
+      <div class="p-4 bg-sage-50 border-b border-sage-100 flex items-center justify-between">
+        <h3 class="font-round font-bold text-base text-sage-700">🔔 水やり通知＆同期設定</h3>
+        <button onclick="closeModal('notifyModal')" class="w-8 h-8 rounded-full bg-white border border-sage-200">✕</button>
+      </div>
+      <div class="p-4 space-y-4 text-sm">
+        <div class="flex items-center justify-between bg-sage-50 rounded-2xl p-3 border border-sage-200">
+          <div>
+            <div class="font-round font-bold text-sage-700">通知を有効にする</div>
+            <div id="notifyPermissionStatus" class="text-[11px] text-sage-500">確認中…</div>
+          </div>
+          <input id="notifyEnabledToggle" type="checkbox" onchange="toggleNotifyEnabled(this.checked)" class="w-5 h-5 accent-sage-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <label for="notifyTimeInput" class="block font-bold text-sage-600 mb-1">通知時刻</label>
+            <input id="notifyTimeInput" type="time" value="09:00" onchange="saveNotifySettings()" class="w-full px-3 py-2 rounded-xl bg-sage-50 border border-sage-200" />
+          </div>
+          <div>
+            <label for="notifyScopeSelect" class="block font-bold text-sage-600 mb-1">対象</label>
+            <select id="notifyScopeSelect" onchange="saveNotifySettings()" class="w-full px-3 py-2 rounded-xl bg-sage-50 border border-sage-200">
+              <option value="due">今日・期限切れのみ</option>
+              <option value="soon">2日以内も含める</option>
+            </select>
+          </div>
+        </div>
+        <div class="text-xs">
+          <label for="notifyWebhookInput" class="block font-bold text-sage-600 mb-1">同期URL（任意・Cloudflare Workers / GAS）</label>
+          <input id="notifyWebhookInput" type="url" placeholder="https://example.com/sync" onchange="saveNotifySettings()" class="w-full px-3 py-2 rounded-xl bg-sage-50 border border-sage-200" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="sendWateringNotification(true)" class="flex-1 py-2.5 rounded-2xl bg-sage-100 text-sage-700 font-round font-bold text-xs">テスト通知</button>
+          <button type="button" onclick="closeModal('notifyModal')" class="flex-1 py-2.5 rounded-2xl bg-sage-500 text-white font-round font-bold text-xs">完了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手動更新モーダル -->
+  <div id="aiCameraModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-sage-700/40 backdrop-blur-sm" onclick="closeModalOnBackdrop(event, 'aiCameraModal')">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-sage-200 overflow-hidden animate-pop">
+      <div class="p-4 bg-sage-50 border-b border-sage-100 flex items-center justify-between">
+        <h3 class="font-round font-bold text-base text-sage-700">📷 診断・予定変更の即時反映</h3>
+        <button onclick="closeModal('aiCameraModal')" class="w-8 h-8 rounded-full bg-white border border-sage-200">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <select id="manualPlantSelect" class="w-full px-3 py-2 rounded-xl bg-sage-50 border border-sage-200"></select>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="manualStatusSelect" class="px-3 py-2 rounded-xl bg-sage-50 border border-sage-200">
+            <option value="絶好調">🌿 絶好調</option>
+            <option value="元気" selected>✨ 元気</option>
+            <option value="要注意">🩺 要注意</option>
+          </select>
+          <input id="manualDaysInput" type="number" min="0" max="60" value="10" class="px-3 py-2 rounded-xl bg-sage-50 border border-sage-200" />
+        </div>
+        <button type="button" onclick="applyManualUpdate()" class="w-full py-3 rounded-2xl bg-sage-500 text-white font-round font-bold text-sm">
+          ✅ 更新して通知に即時反映
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-sage-700 text-white text-xs sm:text-sm font-round font-bold shadow-lg opacity-0 translate-y-2 pointer-events-none transition-all duration-200">
+    <span id="toastMessage"></span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'plantWateringCalV2';
+    const NOTIFY_SETTINGS_KEY = 'plantWateringNotifyV1';
+    const TODAY_STR = '2026-12-18';
+
+    const DEFAULT_PLANTS = [
+      { id: 'everfresh', name: 'エバーフレッシュ', pot: '白い鉢', statusText: '療養中', statusGroup: 'caution', winterDays: 14, summerDays: 3, lastWatered: '2026-12-18' },
+      { id: 'selaginella', name: 'セラギネラ／シダ系', pot: '黒い小鉢', statusText: '要注意', statusGroup: 'caution', winterDays: 5, summerDays: 3, lastWatered: '2026-12-18' },
+      { id: 'philodendron', name: 'フィロデンドロン・クッカバラ', pot: '半透明の鉢', statusText: '元気', statusGroup: 'healthy', winterDays: 12, summerDays: 5, lastWatered: '2026-12-18' },
+      { id: 'augusta', name: 'ストレリチア・ニコライ', pot: 'かごカバー', statusText: '元気', statusGroup: 'healthy', winterDays: 12, summerDays: 7, lastWatered: '2026-12-18' },
+      { id: 'ficus', name: 'フィカス・アムステルダムキング', pot: '黄色の鉢', statusText: '元気', statusGroup: 'healthy', winterDays: 12, summerDays: 5, lastWatered: '2026-12-18' },
+      { id: 'variegated', name: '斑入り木本系', pot: '緑＆オレンジの鉢', statusText: '絶好調', statusGroup: 'healthy', winterDays: 8, summerDays: 4, lastWatered: '2026-12-18' },
+      { id: 'ponytail', name: 'トックリラン / ポニーテール', pot: 'グレーの鉢', statusText: '元気', statusGroup: 'healthy', winterDays: 25, summerDays: 8, lastWatered: '2026-11-23' },
+      { id: 'monstera', name: 'モンステラ・デリシオーサ', pot: '白い鉢', statusText: '元気', statusGroup: 'healthy', winterDays: 12, summerDays: 7, lastWatered: '2026-12-06' },
+      { id: 'gajumaru', name: 'ガジュマル', pot: '青い鉢', statusText: '元気', statusGroup: 'healthy', winterDays: 12, summerDays: 5, lastWatered: '2026-12-18' },
+      { id: 'asparagus', name: 'アスパラガス・スプレンゲリー', pot: '茶色の鉢', statusText: '絶好調', statusGroup: 'healthy', winterDays: 8, summerDays: 4, lastWatered: '2026-12-18' },
+    ];
+
+    let state = { season: 'winter', currentYear: 2026, currentMonth: 11, view: 'calendar', filter: 'all', plants: [], history: {} };
+    let notifySettings = { enabled: false, time: '09:00', scope: 'due', webhookUrl: '', lastNotifiedDate: '', lastSignature: '', lastSyncedAt: '' };
+    let syncDebounceTimer = null;
+
+    function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+    function formatDate(dt) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
+    function addDays(s, n) { const dt = parseDate(s); dt.setDate(dt.getDate() + n); return formatDate(dt); }
+    function diffDays(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 86400000); }
+    function getInterval(p) { return state.season === 'winter' ? p.winterDays : p.summerDays; }
+    function getNextDate(p) { return addDays(p.lastWatered, getInterval(p)); }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.season = parsed.season || 'winter';
+          state.history = parsed.history || {};
+          state.plants = DEFAULT_PLANTS.map(def => {
+            const found = (parsed.plants || []).find(p => p.id === def.id);
+            return found ? { ...def, ...found } : { ...def };
+          });
+          return;
+        }
+      } catch (_) {}
+      state.plants = DEFAULT_PLANTS.map(p => ({ ...p }));
+    }
+
+    function saveState(reason = 'update') {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ season: state.season, plants: state.plants, history: state.history }));
+      } catch (_) {}
+      syncNotificationsOnStateChange(reason, false);
+    }
+
+    function getTargetPlantsForNotification() {
+      const maxDays = notifySettings.scope === 'soon' ? 2 : 0;
+      return state.plants.filter(p => !(state.history[TODAY_STR] || []).includes(p.id) && diffDays(TODAY_STR, getNextDate(p)) <= maxDays);
+    }
+
+    function syncNotificationsOnStateChange(reason, forceNotify) {
+      const targets = getTargetPlantsForNotification();
+      const signature = JSON.stringify(targets.map(p => `${p.id}:${getNextDate(p)}`).sort());
+      if (targets.length === 0 || (signature !== notifySettings.lastSignature && notifySettings.lastNotifiedDate === TODAY_STR)) {
+        notifySettings.lastNotifiedDate = '';
+      }
+      notifySettings.lastSignature = signature;
+
+      const dot = document.getElementById('liveNotifyDot');
+      const summary = document.getElementById('liveNotifySummary');
+      const meta = document.getElementById('liveNotifySyncMeta');
+      if (dot && summary && meta) {
+        dot.className = targets.length ? 'w-2.5 h-2.5 rounded-full bg-water shrink-0' : 'w-2.5 h-2.5 rounded-full bg-sage-500 shrink-0';
+        summary.textContent = targets.length ? `通知対象：${targets.length}鉢（${targets.slice(0, 3).map(p => p.name.split('・')[0]).join('、')}）` : '通知対象：0鉢';
+        meta.textContent = `最終反映：${new Date().toISOString().slice(11, 19)}（${reason}）`;
+      }
+      updateNotifyBadge();
+
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(async () => {
+        if (notifySettings.webhookUrl) {
+          try {
+            await fetch(notifySettings.webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ date: TODAY_STR, duePlants: targets.map(p => ({ id: p.id, name: p.name, nextDate: getNextDate(p) })) }),
+            });
+          } catch (_) {}
+        }
+      }, 600);
+
+      if (notifySettings.enabled) checkAndNotifyDuePlants(forceNotify);
+    }
+
+    function loadNotifySettings() {
+      try {
+        const raw = localStorage.getItem(NOTIFY_SETTINGS_KEY);
+        if (raw) notifySettings = { ...notifySettings, ...JSON.parse(raw) };
+      } catch (_) {}
+    }
+
+    function saveNotifySettings() {
+      notifySettings.time = document.getElementById('notifyTimeInput')?.value || '09:00';
+      notifySettings.scope = document.getElementById('notifyScopeSelect')?.value || 'due';
+      notifySettings.webhookUrl = (document.getElementById('notifyWebhookInput')?.value || '').trim();
+      try { localStorage.setItem(NOTIFY_SETTINGS_KEY, JSON.stringify(notifySettings)); } catch (_) {}
+      syncNotificationsOnStateChange('settings', false);
+    }
+
+    function updateNotifyBadge() {
+      const supported = typeof Notification !== 'undefined';
+      const perm = supported ? Notification.permission : 'unsupported';
+      const badge = document.getElementById('notifyBadgeText');
+      const toggle = document.getElementById('notifyEnabledToggle');
+      const status = document.getElementById('notifyPermissionStatus');
+      if (badge) badge.textContent = (notifySettings.enabled && perm === 'granted') ? '通知ON' : '通知';
+      if (toggle) toggle.checked = Boolean(notifySettings.enabled && perm === 'granted');
+      if (status) status.textContent = !supported ? '画面内通知モード' : perm === 'granted' ? '許可済み' : perm === 'denied' ? 'ブロック中' : '未許可';
+    }
+
+    function openNotifyModal() {
+      document.getElementById('notifyTimeInput').value = notifySettings.time || '09:00';
+      document.getElementById('notifyScopeSelect').value = notifySettings.scope || 'due';
+      document.getElementById('notifyWebhookInput').value = notifySettings.webhookUrl || '';
+      updateNotifyBadge();
+      const m = document.getElementById('notifyModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    async function toggleNotifyEnabled(checked) {
+      if (!checked) { notifySettings.enabled = false; saveNotifySettings(); return; }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { notifySettings.enabled = false; updateNotifyBadge(); return; }
+      }
+      notifySettings.enabled = true;
+      saveNotifySettings();
+      sendWateringNotification(true);
+    }
+
+    function sendWateringNotification(isTest = false) {
+      const targets = getTargetPlantsForNotification();
+      const title = isTest ? '🌿 水やり通知テスト' : `💧 水やり対象が ${targets.length} 鉢あります`;
+      const body = targets.length ? targets.slice(0, 4).map(p => p.name.split('・')[0]).join('、') : '今日必要な植物はありません。';
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body, tag: 'plant-watering-reminder' });
+          if (!isTest) notifySettings.lastNotifiedDate = TODAY_STR;
+          showToast('🔔 通知を送信しました');
+          return;
+        } catch (_) {}
+      }
+      showToast(`🔔 ${title}：${body}`);
+    }
+
+    function checkAndNotifyDuePlants(force = false) {
+      if (!notifySettings.enabled) return;
+      if (!force && notifySettings.lastNotifiedDate === TODAY_STR) return;
+      if (!getTargetPlantsForNotification().length) return;
+      const [hh, mm] = (notifySettings.time || '09:00').split(':').map(Number);
+      const now = new Date();
+      if (force || (now.getHours() * 60 + now.getMinutes()) >= (hh * 60 + mm)) sendWateringNotification(false);
+    }
+
+    function markWatered(plantId, dateStr) {
+      const plant = state.plants.find(p => p.id === plantId);
+      if (!plant) return;
+      if (!state.history[dateStr]) state.history[dateStr] = [];
+      const idx = state.history[dateStr].indexOf(plantId);
+      if (idx >= 0) state.history[dateStr].splice(idx, 1);
+      else {
+        state.history[dateStr].push(plantId);
+        if (dateStr >= plant.lastWatered) plant.lastWatered = dateStr;
+      }
+      saveState('mark-watered');
+      renderAll();
+      if (!document.getElementById('dayModal').classList.contains('hidden')) openDayModal(dateStr);
+    }
+
+    function openAiCameraModal() {
+      document.getElementById('manualPlantSelect').innerHTML = state.plants.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      const m = document.getElementById('aiCameraModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function applyManualUpdate() {
+      const plant = state.plants.find(p => p.id === document.getElementById('manualPlantSelect').value);
+      if (!plant) return;
+      plant.statusText = document.getElementById('manualStatusSelect').value;
+      const days = Math.max(0, parseInt(document.getElementById('manualDaysInput').value, 10) || 10);
+      const interval = Math.max(1, days || getInterval(plant));
+      if (state.season === 'winter') plant.winterDays = interval; else plant.summerDays = interval;
+      plant.lastWatered = addDays(addDays(TODAY_STR, days), -interval);
+      saveState('manual-update');
+      renderAll();
+      closeModal('aiCameraModal');
+      showToast(`✅ ${plant.name} を更新しました`);
+    }
+
+    function setSeason(s) { state.season = s; saveState('season'); renderAll(); }
+    function switchView(v) {
+      state.view = v;
+      document.getElementById('calendarView').classList.toggle('hidden', v !== 'calendar');
+      document.getElementById('plantsView').classList.toggle('hidden', v !== 'plants');
+      renderTabs();
+    }
+    function setFilter(f) { state.filter = f; renderPlants(); }
+    function changeMonth(d) { state.currentMonth += d; if (state.currentMonth < 0) { state.currentMonth = 11; state.currentYear--; } else if (state.currentMonth > 11) { state.currentMonth = 0; state.currentYear++; } renderCalendar(); }
+    function goToday() { state.currentYear = 2026; state.currentMonth = 11; renderCalendar(); }
+
+    function renderAll() {
+      document.getElementById('btnWinter').className = state.season === 'winter' ? 'px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold bg-sage-500 text-white' : 'px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold text-sage-600';
+      document.getElementById('btnSummer').className = state.season === 'summer' ? 'px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold bg-sun text-white' : 'px-3 py-1 rounded-full text-xs sm:text-sm font-round font-bold text-sage-600';
+      renderTabs();
+      renderSummary();
+      renderCalendar();
+      renderPlants();
+      syncNotificationsOnStateChange('render', false);
+    }
+
+    function renderTabs() {
+      document.getElementById('tabCalendar').className = state.view === 'calendar' ? 'px-4 py-2 rounded-xl text-sm font-round font-bold bg-white text-sage-700 shadow-sm' : 'px-4 py-2 rounded-xl text-sm font-round font-bold text-sage-600';
+      document.getElementById('tabPlants').className = state.view === 'plants' ? 'px-4 py-2 rounded-xl text-sm font-round font-bold bg-white text-sage-700 shadow-sm' : 'px-4 py-2 rounded-xl text-sm font-round font-bold text-sage-600';
+    }
+
+    function renderSummary() {
+      const done = (state.history[TODAY_STR] || []).length;
+      const due = state.plants.filter(p => diffDays(TODAY_STR, getNextDate(p)) <= 0).length;
+      const healthy = state.plants.filter(p => p.statusGroup === 'healthy').length;
+      const caution = state.plants.filter(p => p.statusGroup === 'caution').length;
+      document.getElementById('summaryBanner').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-sage-200"><div class="text-xs text-sage-500">本日水やり済み</div><div class="font-round font-bold text-xl text-sage-700">${done}鉢</div></div>
+        <div class="bg-white rounded-2xl p-3.5 border border-water/40"><div class="text-xs text-sage-500">要チェック</div><div class="font-round font-bold text-xl text-water">${due}鉢</div></div>
+        <div class="bg-white rounded-2xl p-3.5 border border-sage-200"><div class="text-xs text-sage-500">絶好調・元気</div><div class="font-round font-bold text-xl text-sage-700">${healthy}鉢</div></div>
+        <div class="bg-white rounded-2xl p-3.5 border border-terracotta/30"><div class="text-xs text-sage-500">要注意</div><div class="font-round font-bold text-xl text-terracotta">${caution}鉢</div></div>
+      `;
+    }
+
+    function renderCalendar() {
+      const y = state.currentYear, m = state.currentMonth;
+      document.getElementById('calendarMonthLabel').textContent = `${y}年 ${m + 1}月`;
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < firstDay; i++) grid.innerHTML += '<div class="min-h-[82px] bg-sage-50/30 p-1.5"></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const doneIds = state.history[dateStr] || [];
+        const planned = state.plants.filter(p => { const diff = diffDays(getNextDate(p), dateStr); return diff === 0 || (diff > 0 && diff % getInterval(p) === 0); });
+        const cell = document.createElement('div');
+        cell.onclick = () => openDayModal(dateStr);
+        cell.className = `min-h-[82px] p-1.5 cursor-pointer hover:bg-sage-50 ${dateStr === TODAY_STR ? 'bg-amber-50/60 ring-2 ring-inset ring-amber-300' : 'bg-white'}`;
+        cell.innerHTML = `<div class="text-xs font-round font-bold text-sage-700 mb-1">${d}</div>` + planned.slice(0, 3).map(p => `<div class="text-[10px] truncate px-1 py-0.5 rounded mb-0.5 ${doneIds.includes(p.id) ? 'bg-sage-100 text-sage-700' : 'bg-water/15 text-water'}">${doneIds.includes(p.id) ? '✓ ' : '💧 '}${p.name.split('・')[0]}</div>`).join('');
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderPlants() {
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const f = btn.getAttribute('data-filter');
+        btn.className = f === state.filter ? 'filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold bg-sage-500 text-white border border-sage-500' : 'filter-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-round font-bold bg-white text-sage-600 border border-sage-200';
+      });
+      const list = state.plants.filter(p => {
+        const d = diffDays(TODAY_STR, getNextDate(p));
+        if (state.filter === 'today') return d <= 0;
+        if (state.filter === 'soon') return d > 0 && d <= 3;
+        if (state.filter === 'healthy') return p.statusGroup === 'healthy';
+        if (state.filter === 'caution') return p.statusGroup === 'caution';
+        return true;
+      });
+      document.getElementById('plantsGrid').innerHTML = list.map(p => {
+        const done = (state.history[TODAY_STR] || []).includes(p.id);
+        return `<div class="bg-white rounded-3xl border border-sage-200 p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2"><div><h3 class="font-round font-bold text-base text-sage-700">${p.name}</h3><p class="text-xs text-sage-500">${p.pot}・${p.statusText}</p></div><span class="text-xs font-bold text-water">${getNextDate(p).slice(5).replace('-', '/')}</span></div>
+          <button onclick="markWatered('${p.id}', '${TODAY_STR}')" class="w-full py-2.5 rounded-2xl text-xs font-round font-bold ${done ? 'bg-sage-100 text-sage-700' : 'bg-water text-white'}">${done ? '✓ 今日あげました（取消）' : '💧 今日あげた'}</button>
+        </div>`;
+      }).join('');
+    }
+
+    function openDayModal(dateStr) {
+      document.getElementById('modalDateTitle').textContent = dateStr;
+      const doneIds = state.history[dateStr] || [];
+      const list = state.plants.filter(p => doneIds.includes(p.id) || getNextDate(p) === dateStr);
+      document.getElementById('modalDateSubtitle').textContent = `${list.length}鉢`;
+      document.getElementById('modalPlantList').innerHTML = list.length ? list.map(p => {
+        const done = doneIds.includes(p.id);
+        return `<div class="flex items-center justify-between p-3 rounded-2xl border border-sage-200"><div><div class="font-round font-bold text-sm text-sage-700">${p.name}</div><div class="text-xs text-sage-500">${p.pot}</div></div><button onclick="markWatered('${p.id}', '${dateStr}')" class="px-3 py-1.5 rounded-xl text-xs font-round font-bold ${done ? 'bg-sage-500 text-white' : 'bg-water/15 text-water'}">${done ? '✓ 完了' : '完了にする'}</button></div>`;
+      }).join('') : '<div class="text-center py-6 text-sm text-sage-500">予定はありません</div>';
+      const m = document.getElementById('dayModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function closeModalOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+
+    function downloadHtmlSelf() {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('⬇ index.html を保存しました');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-2');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.classList.remove('opacity-100', 'translate-y-0'); t.classList.add('opacity-0', 'translate-y-2'); }, 2400);
+    }
+
+    window.onload = function () {
+      loadState();
+      loadNotifySettings();
+      renderAll();
+      setInterval(() => checkAndNotifyDuePlants(false), 60 * 1000);
+    };
+  </script>
+</body>
+</html>
